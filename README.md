@@ -6,7 +6,7 @@ Then the teammate opens up into one of several monsters and hunts you.
 
 ![Lure climbs out of a teammate](https://raw.githubusercontent.com/furkansariboga/BorrowMimic/main/media/lure.jpg)
 
-**Status: early version (0.1.0).** It was tested on one computer in the real game, with a stand-in player and recorded voices.
+**Status: early version (0.1.1).** It was tested on one computer in the real game, with a stand-in player and recorded voices.
 Not tested yet: a match between several computers, a live microphone, and a Mac. Please report what goes wrong.
 
 BorrowMimic has the same monsters as its sister mod EchoMimic, which makes new sentences with a copied voice.

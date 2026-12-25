@@ -1,6 +1,6 @@
 {
     "name": "BorrowMimic",
-    "version_number": "0.1.0",
+    "version_number": "0.1.1",
     "website_url": "https://github.com/furkansariboga/BorrowMimic",
     "description": "A fake teammate that looks like one of you and repeats what your friend really said, at a moment that fits. Then it opens up into one of five monsters. Everybody needs it. No downloads.",
     "dependencies": [
