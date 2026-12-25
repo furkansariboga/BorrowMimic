@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Game path: set the REPO_GAME_DIR environment variable or create GamePath.props (git-ignored). -->
+  <Import Project="..\GamePath.props" Condition="Exists('..\GamePath.props')" />
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>BorrowMimic</AssemblyName>
+    <RootNamespace>BorrowMimic</RootNamespace>
+    <Version>0.1.0</Version>
+    <Authors>asilfurkan</Authors>
+    <Copyright>Copyright (C) 2026 asilfurkan, GPL-3.0-or-later</Copyright>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <GameDir Condition="'$(GameDir)' == ''">$(REPO_GAME_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\REPO</GameDir>
+    <Managed>$(GameDir)\REPO_Data\Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" ExcludeAssets="runtime" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(Managed)\Assembly-CSharp.dll" Publicize="true" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine*.dll" Private="false" />
+    <Reference Include="$(Managed)\Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="$(Managed)\Photon*.dll" Private="false" />
+    <Reference Include="$(RepoLibDll)" Private="false" Condition="'$(RepoLibDll)' != ''" />
+  </ItemGroup>
+</Project>

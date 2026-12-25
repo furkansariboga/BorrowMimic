@@ -1,0 +1,12 @@
+tools/
+ref/
+PROJECT_MEMORY/
+bin/
+obj/
+dist/
+*.wav
+*.log
+*.user
+GamePath.props
+
+!forms/*.wav

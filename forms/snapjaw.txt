@@ -1,0 +1,21 @@
+# distances in metres, speeds in metres per second, times in seconds of the attack
+attackMin = 0
+attackMax = 3.4
+cooldown = 1.5
+walkSpeed = 2.2
+runSpeed = 5
+walkStride = 2.4
+sinkFrom = 1
+sinkTo = 1.55
+# size in the form's own units
+upright = 1.42
+bent = 1.27
+side = 0.72
+# sideways speed that the attack still follows, m/s: a walk is slower, a sprint is faster
+track = 3
+# step forward in the wind-up, m/s, and the pieces that are legs
+step = 2.4
+legs = upper lower paw
+# from to damage every piece radius
+hit = 1.1 1.28 40 0 saw 0.42
+hit = 1.3 2.05 5 0.19 saw 0.42

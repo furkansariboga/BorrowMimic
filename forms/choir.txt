@@ -1,0 +1,18 @@
+# distances in metres, speeds in metres per second, times in seconds of the attack
+attackMin = 0
+attackMax = 2.6
+cooldown = 2.8
+walkSpeed = 1.2
+runSpeed = 3
+walkStride = 0.825
+sinkFrom = 3
+sinkTo = 5
+# size in the form's own units
+upright = 1.6
+bent = 1.25
+side = 0.85
+# the pieces that step while it winds up for an attack
+legs = upper fore hand
+# from to damage every piece radius
+hit = 0.95 1.25 45 0 low0 0.38
+hit = 1.27 1.75 5 0.19 low0 0.38
