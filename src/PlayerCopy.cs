@@ -229,6 +229,15 @@ namespace BorrowMimic
             _beam.enabled = false;
         }
 
+        /// <summary>Upright at once: the monster takes the pieces over as they are, and a crouching or crawling body has some of them folded away.</summary>
+        internal void Stand()
+        {
+            _crouched = false;
+            if (!_animator || !_animator.isActiveAndEnabled) return;
+            foreach (var pose in new[] { "Crouching", "Crawling", "Moving", "Sprinting", "Turning", "Jumping", "Falling" }) _animator.SetBool(pose, false);
+            for (int n = 0; n < 10; n++) _animator.Update(0.1f);
+        }
+
         /// <summary>Crouching, flashlight and the object it carries.</summary>
         internal void Pose(bool crouch, bool light, PhysGrabObject carried)
         {

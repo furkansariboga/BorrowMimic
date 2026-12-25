@@ -1,8 +1,8 @@
 {
     "name": "BorrowMimic",
-    "version_number": "0.1.1",
+    "version_number": "0.2.0",
     "website_url": "https://github.com/furkansariboga/BorrowMimic",
-    "description": "A fake teammate that looks like one of you and repeats what your friend really said, at a moment that fits. Then it opens up into one of five monsters. Everybody needs it. No downloads.",
+    "description": "A fake teammate that looks like one of you and repeats what your friend really said, at a moment that fits. Then it opens up into one of thirteen monsters. Everybody needs it. No downloads.",
     "dependencies": [
         "BepInEx-BepInExPack-5.4.2305",
         "Zehs-REPOLib-4.5.3"

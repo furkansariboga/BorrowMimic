@@ -1,0 +1,19 @@
+# distances in metres, speeds in metres per second, times in seconds of the attack
+attackMin = 0
+attackMax = 2.4
+cooldown = 2.6
+walkSpeed = 1.3
+runSpeed = 3.1
+# form units per second of the walk at normal speed (the loader multiplies by the size)
+walkStride = 0.849
+sinkFrom = 3
+sinkTo = 5
+# size in the form's own units
+upright = 1.6
+bent = 1.2
+side = 0.83
+# sideways speed that the attack still follows, m/s: a walk is slower, a sprint is faster
+track = 3.2
+# from to damage every piece radius
+hit = 1.2 1.4 20 0 vert0 0.36
+hit = 1.8 2.1 45 0 vert0 0.36

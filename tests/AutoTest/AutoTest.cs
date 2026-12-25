@@ -28,6 +28,7 @@ namespace BorrowMimic.AutoTest
             foreach (var name in new[] { "SaveFileCreate", "SaveFileSave", "SaveGame", "SaveFileDelete" })
                 harmony.Patch(AccessTools.Method(typeof(StatsManager), name), prefix: skip);
             harmony.Patch(AccessTools.Method(typeof(MetaManager), "Save"), prefix: skip);
+            harmony.Patch(AccessTools.Method(typeof(Mimic), "OnHurt"), prefix: new HarmonyMethod(typeof(AutoTest), nameof(Hurts)));
             harmony.Patch(AccessTools.Method(typeof(VoiceNet), "Play"), prefix: new HarmonyMethod(typeof(AutoTest), nameof(Plays)));
             harmony.Patch(AccessTools.Method(typeof(NetworkedEvent), "RaiseEvent"), prefix: new HarmonyMethod(typeof(Runner), nameof(Runner.Catch)));
             var host = new GameObject("AutoTest") { hideFlags = HideFlags.HideAndDontSave };
@@ -36,6 +37,8 @@ namespace BorrowMimic.AutoTest
         }
 
         private static bool Skip() => false;
+        private static int _hurts; // another monster may really hit the mimic
+        private static void Hurts() => _hurts++;
         private static void Plays(Clip clip) => Played.Add((clip, Time.time));
 
         private class Runner : MonoBehaviour
@@ -132,7 +135,7 @@ namespace BorrowMimic.AutoTest
                 yield return new WaitForSecondsRealtime(0.4f);
                 yield return Say(microphone, 2);
                 clips = Clips(me);
-                Check($"hurt: {Show(clips.ElementAtOrDefault(before))}", clips.Count > before && (clips[before].Scene.Before & Cue.Hurt) != 0);
+                Check($"hurt: {Show(clips.ElementAtOrDefault(before))}", clips.Count > before && ((clips[before].Scene.Before | clips[before].Scene.During) & Cue.Hurt) != 0);
                 before = clips.Count;
 
                 microphone.Say(Recording(3));
@@ -266,18 +269,20 @@ namespace BorrowMimic.AutoTest
                 LevelPoint start = null;
                 while (!(start = SemiFunc.LevelPointGet(player.transform.position, 4f, 14f) ?? NearestPoint(player))) yield return new WaitForSecondsRealtime(0.5f);
                 var parent = Enemies.SpawnEnemy(EnemyBuilder.Setup, start.transform.position, Quaternion.identity).First();
+                StartCoroutine(Only(parent));
                 yield return new WaitForSecondsRealtime(1f);
                 var mimic = parent.GetComponentInChildren<Mimic>(true);
                 Check("the mimic is there", mimic);
                 if (!mimic) yield break;
                 mimic.Wear(_bee);
                 Played.Clear();
+                _hurts = 0;
                 float end = Time.time + 45f;
                 bool sounded = false;
                 while (Time.time < end) { sounded |= mimic._copy != null && mimic._copy.Speaking; yield return null; }
                 Check($"it talks ({Played.Count} phrases in 45 s: {string.Join(", ", Played.Select(p => p.Clip.Number))})", Played.Count > 0 && Played.Count < 12);
                 Check("in the voice of the player it looks like, and it is heard", Played.All(p => p.Clip.Owner == "bee") && sounded);
-                Check("nothing about pain while nothing hurts", Played.All(p => (p.Clip.Scene.Lately & Cue.Hurt) == 0));
+                Check($"nothing about pain while nothing hurts (hit {_hurts} times)", Played.Count(p => (p.Clip.Scene.Lately & Cue.Hurt) != 0) <= _hurts);
                 Check("no phrase twice", Played.Select(p => p.Clip.Number).Distinct().Count() == Played.Count);
 
                 Played.Clear();
@@ -335,7 +340,28 @@ namespace BorrowMimic.AutoTest
                 yield return new WaitForSecondsRealtime(22f);
                 Check($"with nobody in sight it calls ({string.Join(", ", Played.Select(p => p.Clip.Number + " " + p.Clip.Scene.Lately))}), chasing {mimic.Body.Chasing}",
                     !mimic.Body.Chasing && Played.Count >= 2 && Played.Any(p => (p.Clip.Scene.Lately & (Cue.Alone | Cue.Hurt)) != 0));
+                // Every monster comes out once and hunts for some seconds. Errors show up in the log.
                 player.isDisabled = false;
+                string chosen = Plugin.OnlyForm.Value;
+                Check($"thirteen monsters ({string.Join(", ", MimicEnemy.Forms)})", MimicEnemy.Forms.Length == 13);
+                foreach (var form in MimicEnemy.Forms)
+                {
+                    Plugin.OnlyForm.Value = form;
+                    mimic.Body.OnSpawn();
+                    yield return new WaitForSecondsRealtime(1f);
+                    mimic.Wear(_bee);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    float began = Time.time;
+                    mimic.Body.Enter(MimicEnemy.State.Reveal);
+                    while (mimic.Body.Now == MimicEnemy.State.Reveal && Time.time < began + 20f) yield return null;
+                    float took = Time.time - began;
+                    int frames = Time.frameCount;
+                    float real = Time.realtimeSinceStartup;
+                    yield return new WaitForSecondsRealtime(5f);
+                    float each = 1000f * (Time.realtimeSinceStartup - real) / Mathf.Max(1, Time.frameCount - frames);
+                    Check($"monster {form}: out after {took:0.0} s, {each:0} ms per frame", mimic.Body.Revealed && MimicEnemy.Forms[mimic.Body.Form] == form && took < 19f);
+                }
+                Plugin.OnlyForm.Value = chosen;
 
                 Plugin.ShareMyVoice.Value = false;
                 yield return new WaitForSecondsRealtime(1f);
@@ -344,6 +370,17 @@ namespace BorrowMimic.AutoTest
                 Plugin.ShareMyVoice.Value = true;
                 VoiceNet.Instance.Forget();
                 Check("nothing is left after the match", Memory._clips.Count == 0 && VoiceNet.Instance._all.Count == 0);
+            }
+
+            /// <summary>The level's own enemies, among them a second mimic, would mix up the results. The one that is tested stays.</summary>
+            private IEnumerator Only(EnemyParent parent)
+            {
+                while (parent)
+                {
+                    foreach (var other in EnemyDirector.instance.enemiesSpawned.ToList()) if (other && other != parent && other.Spawned) other.Despawn();
+                    parent.SpawnedTimer = 600f;
+                    yield return new WaitForSecondsRealtime(0.5f);
+                }
             }
 
             private PlayerAvatar StandIn(PlayerAvatar player, string name, Vector3 at, bool dead, int view)

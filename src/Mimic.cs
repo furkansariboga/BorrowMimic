@@ -42,6 +42,7 @@ namespace BorrowMimic
         internal MimicEnemy Body => _body;
         /// <summary>The copied player's figure, or null.</summary>
         internal Transform Figure => _copy?.Figure;
+        internal void Stand() => _copy?.Stand();
 
         /// <summary>Host only: a mimic wears this player's look at the moment.</summary>
         internal static bool IsCopied(string player) => All.Any(m => m && m.Disguised && m._victim && m._victim.steamID == player);

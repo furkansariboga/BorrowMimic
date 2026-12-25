@@ -149,6 +149,7 @@ namespace BorrowMimic
             {
                 case State.Reveal:
                     Monster().transform.SetPositionAndRotation(Anchor.position, Anchor.rotation);
+                    _mimic.Stand();
                     _monster.Reveal(_mimic.Figure, Forms[Form], late);
                     Revealed = true;
                     break;

@@ -7,10 +7,11 @@ using UnityEngine;
 
 namespace BorrowMimic
 {
-    [BepInPlugin(Guid, "BorrowMimic", "0.1.1")]
+    [BepInPlugin(Guid, "BorrowMimic", "0.2.0")]
     [BepInDependency("REPOLib")]
     [BepInIncompatibility("furkansariboga.EchoMimic")] // the same monsters with another voice
     [BepInIncompatibility("asilfurkan.EchoMimic")]
+    [BepInIncompatibility("asilfurkan.BorrowMimicWhisper")] // this mod with a speech recognizer
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "asilfurkan.BorrowMimic";

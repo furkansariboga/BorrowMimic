@@ -6,15 +6,19 @@ Then the teammate opens up into one of several monsters and hunts you.
 
 ![Lure climbs out of a teammate](https://raw.githubusercontent.com/furkansariboga/BorrowMimic/main/media/lure.jpg)
 
-**Status: early version (0.1.1).** It was tested on one computer in the real game, with a stand-in player and recorded voices.
+**Status: early version (0.2.0).** It was tested on one computer in the real game, with a stand-in player and recorded voices.
 Not tested yet: a match between several computers, a live microphone, and a Mac. Please report what goes wrong.
 
-BorrowMimic has the same monsters as its sister mod EchoMimic, which makes new sentences with a copied voice.
-BorrowMimic needs no speech model, no download and no graphics card. Install one of the two, not both.
+It needs no speech model, no download and no graphics card. Two sister mods with the same monsters are on GitHub only, for people who install mods by hand:
+
+- [BorrowMimic-Whisper](https://github.com/furkansariboga/BorrowMimic-Whisper): this mod with a speech recognizer, so the mimic understands what you say to it.
+- [EchoMimic](https://github.com/furkansariboga/EchoMimic): the mimic makes new sentences with a copied voice.
+
+**Install only one of the three.**
 
 ## The monsters
 
-Each mimic becomes one of these by chance. All five are original work.
+Each mimic becomes one of these by chance. All thirteen are original work.
 
 | Monster | What it does |
 |---|---|
@@ -23,6 +27,14 @@ Each mimic becomes one of these by chance. All five are original work.
 | **Snapjaw** | Splits into one large mouth and bites. |
 | **Lure** | Climbs out of the open head and keeps the empty teammate on its tail as bait. |
 | **Choir** | A heap of everyone it has copied, walking on six hands. |
+| **Glove** | The teammate was a finger puppet. A huge hand walks on its fingertips below it. |
+| **Gyre** | The spine grows into a wheel that rolls around the teammate's head. |
+| **Brood** | A hollow shell, carried by small creatures that rebuild the teammate wrongly. |
+| **Sump** | The teammate leaks and sinks, and something without legs stands up out of the pool. |
+| **Knell** | A bell of bone and skin on three thin legs. The teammate hangs inside and is the clapper. |
+| **Peel** | The smile goes all the way round and down, until the body is one long spring. |
+| **Tallow** | Burns down like a candle, very slowly, and still talks. |
+| **Nestling** | Opens like a nesting doll. There is one more inside, and one more. |
 
 ## How the voice works
 

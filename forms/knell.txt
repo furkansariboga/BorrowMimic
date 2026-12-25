@@ -1,0 +1,23 @@
+# distances in metres, speeds in metres per second, times in seconds of the attack
+attackMin = 0
+attackMax = 1.9
+cooldown = 2.8
+walkSpeed = 1.3
+runSpeed = 2.9
+walkStride = 0.78
+sinkFrom = 3
+sinkTo = 5
+# size in the form's own units
+upright = 1.85
+bent = 1.3
+side = 0.75
+# sideways speed that the attack still follows, m/s: a walk is slower, a sprint is faster
+track = 2.1
+# the step forward while it swings back, m/s
+step = 3.2
+# root, middle and foot of a limb
+legs = femur shin foot
+# from to damage every piece radius: three strokes of the clapper
+hit = 1.16 1.34 30 0 p_head 0.40
+hit = 1.52 1.68 18 0 p_head 0.38
+hit = 2.08 2.24 26 0 p_head 0.40
