@@ -172,8 +172,11 @@ namespace MimicForms
             StopStrikes();
             foreach (var s in _shards) if (s.Piece) Destroy(s.Piece.gameObject);
             _shards.Clear();
-            if (_body) Destroy(_body.gameObject);
+            // It is gone only at the end of the frame, and until then it must not play a sound any more.
+            if (_body) { _body.Happened -= Happened; _body.gameObject.SetActive(false); Destroy(_body.gameObject); }
             _body = null;
+            if (_sparks) _sparks.Clear();
+            foreach (var t in _tracers) t.enabled = false;
             if (_voice) { _voice.Stop(); _bed.Stop(); foreach (var m in _mouths) m.Stop(); }
             _state = State.Gone;
             _low = _lowWanted = _speed = 0f;
@@ -349,7 +352,7 @@ namespace MimicForms
             var h = s.Hurt = o.AddComponent<HurtCollider>();
             float every = s.Blow.Every > 0f ? s.Blow.Every : 10f;
             h.enemyHost = Host;
-            h.playerKill = false; h.playerDamage = s.Blow.Damage; h.playerDamageCooldown = every; h.playerRayCast = true;
+            h.playerKill = false; h.playerDamage = BorrowMimic.Rules.Scaled(s.Blow.Damage); h.playerDamageCooldown = every; h.playerRayCast = true;
             h.playerHitForce = 4f; h.playerTumbleForce = s.Blow.Damage >= 30 ? 6f : 0f; h.playerTumbleTime = s.Blow.Damage >= 30 ? 1.2f : 0f;
             h.physDestroy = false; h.physHingeDestroy = false; h.physHingeBreak = s.Blow.Damage >= 30; h.physDamageCooldown = every; h.physHitForce = 5f; h.physHitTorque = 3f; h.physRayCast = true;
             h.enemyKill = false; h.enemyDamage = s.Blow.Damage; h.enemyDamageCooldown = every; h.enemyRayCast = true;
@@ -377,7 +380,7 @@ namespace MimicForms
                 {
                     float along = Vector3.Dot(p - from, way);
                     if (along < -.6f || along > far + .1f || Vector3.Distance(p, from + way * along) > .33f) continue;
-                    me.playerHealth.Hurt(blow.Damage, false, Host ? SemiFunc.EnemyGetIndex(Host) : -1);
+                    me.playerHealth.Hurt(BorrowMimic.Rules.Scaled(blow.Damage), false, Host ? SemiFunc.EnemyGetIndex(Host) : -1);
                     break;
                 }
             }

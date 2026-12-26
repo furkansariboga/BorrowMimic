@@ -94,15 +94,38 @@ namespace BorrowMimic
             return root;
         }
 
-        /// <summary>Host only: the game has picked the enemies of this level. Now and then one of the big ones becomes a mimic.</summary>
+        /// <summary>
+        /// Host only: the game has picked the enemies of this level. On the first level of a run one of them becomes a mimic, unless it is there already.
+        /// Later the game's own draw decides: the mimic is in it once, among the big enemies, with the usual chance.
+        /// </summary>
         [HarmonyPatch(typeof(EnemyDirector), nameof(EnemyDirector.AmountSetup))]
         [HarmonyPostfix]
         private static void AfterPick(EnemyDirector __instance)
         {
-            if (!Setup || __instance.enemyList.Count == 0 || __instance.enemyList.Contains(Setup) || Random.value * 100f >= Plugin.LevelChance.Value) return;
+            if (!Setup || __instance.enemyList.Count == 0) return;
+            bool first = Plugin.FirstLevel.Value && RunManager.instance.levelsCompleted == 0;
+            if (!first && Plugin.SpawnRate.Value != 100) { Adjust(__instance, Plugin.SpawnRate.Value / 100f); return; }
+            if (!first || __instance.enemyList.Contains(Setup)) return;
             var big = __instance.enemyList.Select((e, i) => (e, i)).Where(p => p.e && __instance.enemiesDifficulty3.Contains(p.e)).Select(p => p.i).ToList();
             int at = big.Count > 0 ? big[Random.Range(0, big.Count)] : Random.Range(0, __instance.enemyList.Count);
             __instance.enemyList[at] = Setup;
+        }
+
+        /// <summary>The host wants more or fewer mimics than the game's draw gives: for each big enemy of the level, that many times the usual chance.</summary>
+        private static void Adjust(EnemyDirector director, float rate)
+        {
+            int completed = RunManager.instance.levelsCompleted, played = DataDirector.instance.SettingValueFetch(DataDirector.Setting.RunsPlayed);
+            var others = director.enemiesDifficulty3.Where(e => e && e != Setup && played >= e.runsPlayed &&
+                (!e.levelsCompletedCondition || (completed >= e.levelsCompletedMin && (e.levelsCompletedMax == 0 || completed <= e.levelsCompletedMax)))).ToList();
+            if (others.Count == 0) return;
+            float usual = 1f / (others.Count + 1);
+            float more = Mathf.Clamp01((rate - 1f) * usual / (1f - usual)); // for a place that the draw gave to another enemy
+            for (int i = 0; i < director.enemyList.Count; i++)
+            {
+                var enemy = director.enemyList[i];
+                if (enemy == Setup) { if (rate < 1f && Random.value >= rate) director.enemyList[i] = others[Random.Range(0, others.Count)]; }
+                else if (rate > 1f && director.enemiesDifficulty3.Contains(enemy) && Random.value < more) director.enemyList[i] = Setup;
+            }
         }
     }
 }

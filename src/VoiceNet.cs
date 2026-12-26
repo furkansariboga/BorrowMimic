@@ -57,6 +57,7 @@ namespace BorrowMimic
             _pose = new NetworkedEvent("BorrowMimic.Pose", OnPose);
             _state = new NetworkedEvent("BorrowMimic.State", OnState);
             _forget = new NetworkedEvent("BorrowMimic.Forget", OnForget);
+            _rules = new NetworkedEvent("BorrowMimic.Rules", OnRules);
         }
 
         private void Update()
@@ -107,6 +108,22 @@ namespace BorrowMimic
             _owners.Clear();
         }
 
+        private NetworkedEvent _rules;
+        private float _nextRules;
+
+        /// <summary>Host only: now and then, so that players who join later know them, too.</summary>
+        private void SendRules()
+        {
+            if (!PhotonNetwork.IsMasterClient || Time.unscaledTime < _nextRules) return;
+            _nextRules = Time.unscaledTime + 10f;
+            _rules.RaiseEvent(new object[] { Rules.MonsterDamage }, NetworkingEvents.RaiseOthers, SendOptions.SendReliable);
+        }
+
+        private void OnRules(EventData e)
+        {
+            if (FromHost(e) && e.CustomData is object[] c && c.Length == 1 && c[0] is int monster) Rules.Receive(monster);
+        }
+
         /// <summary>Learns who is in the room, and drops the voice of everybody who has left.</summary>
         private void RollCall()
         {
@@ -117,6 +134,7 @@ namespace BorrowMimic
             foreach (var player in SemiFunc.PlayerGetAll())
                 if (player && !string.IsNullOrEmpty(player.steamID) && player.photonView && player.photonView.Owner != null) _owners[player.steamID] = player.photonView.OwnerActorNr;
             if (!SemiFunc.IsMultiplayer()) return;
+            SendRules();
             var here = new HashSet<int>();
             foreach (var one in PhotonNetwork.PlayerList) here.Add(one.ActorNumber);
             foreach (var gone in _owners.Where(o => !here.Contains(o.Value)).Select(o => o.Key).ToList())
@@ -276,14 +294,9 @@ namespace BorrowMimic
             if (SemiFunc.IsMultiplayer()) _speak.RaiseEvent(new object[] { enemyView, clip.Owner, clip.Number, wrong }, NetworkingEvents.RaiseOthers, SendOptions.SendReliable);
         }
 
-        /// <summary>
-        /// Every PC: a mimic says this phrase. Whoever hears their own voice knows at once that it is a mimic,
-        /// so a living player does not hear it, unless they play alone or the mimic has shown what it is.
-        /// </summary>
+        /// <summary>Every PC: a mimic says this phrase. Everybody near hears it, also the player it belongs to.</summary>
         internal void Play(Mimic mimic, Clip clip)
         {
-            var me = PlayerAvatar.instance;
-            if (!mimic.Body.Revealed && me && me.steamID == clip.Owner && !me.isDisabled && GameDirector.instance.PlayerList.Count > 1) return;
             _unpacking.Enqueue((Task.Run(() => Audio.Unpack(clip.Sound)), pcm => { if (mimic) mimic.Say(Audio.ToClip(pcm, "BorrowMimic " + clip.Number)); }));
         }
 

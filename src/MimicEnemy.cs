@@ -56,8 +56,14 @@ namespace BorrowMimic
             GetComponent<EnemyStateSpawn>().OnSpawn.AddListener(OnSpawn);
             var health = GetComponent<EnemyHealth>();
             health.onHurt.AddListener(_mimic.OnHurt);
+            // Something thrown at it. The game knows the player only while they hold the thing.
+            if (health.onObjectHurt == null) health.onObjectHurt = new UnityEngine.Events.UnityEvent();
+            health.onObjectHurt.AddListener(() => { if (health.onObjectHurtPlayer) Struck(health.onObjectHurtPlayer); });
             health.onDeath.AddListener(OnDeath);
         }
+
+        /// <summary>Every PC: the game has taken it away. The monster is no part of what the game switches off, and only a dead one stays to fall apart.</summary>
+        private void OnDisable() { if (_monster && Now != State.Dead) _monster.Hide(); }
 
         private void OnDestroy() { if (_monster) Destroy(_monster.gameObject); }
 
@@ -71,7 +77,7 @@ namespace BorrowMimic
             _roaming = Walking = Sprinting = _face = false;
             _rest = Time.time + 1f;
             _goneAt = 0f;
-            _spotted = Target = null;
+            _spotted = Target = _struckBy = null;
             if (_monster) { _monster.Cancel(); _monster.Hide(); }
             if (Host)
             {
@@ -128,7 +134,7 @@ namespace BorrowMimic
         /// <summary>On the host's word. late: how long ago it began.</summary>
         internal void Receive(byte state, byte form, byte motion, PlayerAvatar target, float late)
         {
-            if (state > (byte)State.Dead || form >= Forms.Length || Now == State.Dead) return;
+            if (!isActiveAndEnabled || state > (byte)State.Dead || form >= Forms.Length || Now == State.Dead) return;
             Form = form;
             Target = target;
             Walking = (motion & 1) != 0;
@@ -167,12 +173,14 @@ namespace BorrowMimic
         private void Update()
         {
             if (!Enemy || !Host || Now == State.Dead || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated) return;
+            // The game knocks a medium enemy down with objects of weight 2 or more, and on the first moon level a heavy one. So the limit is always 2.
+            Enemy.Type = SemiFunc.MoonLevel() >= 1 ? EnemyType.Medium : EnemyType.Heavy;
             byte motion = Motion;
             if (Enemy.IsStunned()) Enter(State.Stunned);
             else if (Enemy.CurrentState == EnemyState.Despawn && Vanish()) return;
             switch (Now)
             {
-                case State.Calm: _mimic.Act(); break;
+                case State.Calm: if (!Exposed()) _mimic.Act(); break;
                 case State.Reveal: Reveal(); break;
                 case State.Hunt: Hunt(); break;
                 case State.Attack: Attack(); break;
@@ -181,9 +189,33 @@ namespace BorrowMimic
                     if (!Enemy.IsStunned()) Enter(Revealed ? State.Hunt : State.Calm);
                     break;
             }
-            if (Now != State.Stunned) Turn();
+            if (Now != State.Stunned) { Turn(); Unhook(); }
             _share -= Time.deltaTime;
             if (motion != Motion || _share <= 0f) Share();
+        }
+
+        private Vector3 _hookedAt, _hookedWay;
+        private float _hookedSince, _hookedGap;
+
+        /// <summary>
+        /// The navigation goes on while the body hangs on an edge, such as the side of the truck's ramp. A hop towards the way frees it.
+        /// </summary>
+        private void Unhook()
+        {
+            var at = Anchor.position;
+            if (!Walking || Vector3.Distance(at, _hookedAt) > 0.4f) { _hookedAt = at; _hookedSince = Time.time; _hookedGap = 0f; return; }
+            // The game puts the navigation back to the body again and again, so the gap comes and goes.
+            var way = Here - at;
+            way.y = 0f;
+            if (way.magnitude > _hookedGap) { _hookedGap = way.magnitude; _hookedWay = way; }
+            if (Time.time - _hookedSince < 1.5f || _hookedGap < 0.6f) return;
+            way = _hookedWay;
+            _hookedSince = Time.time;
+            _hookedGap = 0f;
+            Plugin.Log.LogDebug("Mimic: hops, its body hangs on something");
+            Enemy.Rigidbody.DisableFollowPosition(0.35f, 5f);
+            Enemy.Rigidbody.rb.AddForce(Vector3.up * 5f + way.normalized * 2.5f, ForceMode.VelocityChange);
+            if (!Revealed) _mimic.Jump();
         }
 
         /// <summary>The game wants it gone. Not in front of somebody's eyes, if a few seconds more help.</summary>
@@ -330,6 +362,25 @@ namespace BorrowMimic
 
         internal void BeginReveal() => Enter(State.Reveal);
 
+        private PlayerAvatar _struckBy;
+
+        /// <summary>Host only: a player hit it. In disguise that is the end of the game, without the usual warning.</summary>
+        internal void Struck(PlayerAvatar player)
+        {
+            if (Host && !Revealed && (Now == State.Calm || Now == State.Stunned)) _struckBy = player;
+        }
+
+        private bool Exposed()
+        {
+            if (!_struckBy || Enemy.StateStunned.stunTimer > 0f) return false; // first it falls like a player
+            Plugin.Log.LogDebug("Mimic: exposed by a blow");
+            _mimic.GiveUp();
+            SetTarget(_struckBy.isDisabled ? null : _struckBy);
+            _struckBy = null;
+            BeginReveal();
+            return true;
+        }
+
         // ---- movement
 
         private bool Go(Vector3 to, float close, float speed)
@@ -364,6 +415,9 @@ namespace BorrowMimic
 
         // ---- the picture, every PC. Runs before the Mimic draws the player's copy.
 
+        private float _lying;
+        private static readonly string[] Low = { "brood", "glove", "sump" }; // these are on the ground anyway and only collapse
+
         internal void Picture()
         {
             float step = Mathf.Max(Time.deltaTime, 0.001f);
@@ -376,7 +430,9 @@ namespace BorrowMimic
             _yaw = yaw;
             Turning = _turnSpeed > 35f;
             if (!_monster || !Revealed || Now == State.Dead) return;
-            _monster.transform.SetPositionAndRotation(Anchor.position, Quaternion.Euler(0f, yaw, 0f));
+            var upright = Quaternion.Euler(0f, yaw, 0f);
+            _lying = Mathf.MoveTowards(_lying, Now == State.Stunned && !Low.Contains(Forms[Form]) ? 1f : 0f, 4f * step);
+            _monster.transform.SetPositionAndRotation(Anchor.position, Quaternion.Slerp(upright, Anchor.rotation, _lying)); // knocked down it lies as its body does
             _monster.Move(Now == State.Hunt ? _speed : 0f);
         }
 

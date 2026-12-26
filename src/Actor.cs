@@ -12,7 +12,7 @@ namespace BorrowMimic
     /// </summary>
     internal class Actor
     {
-        internal enum Phase { Free, Errand, Company, Lead, Call, Unseen, Avoid, Breaking, Under }
+        internal enum Phase { Free, Errand, Company, Lead, Call, Unseen, Avoid, Flee, Truck, Breaking, Under }
 
         internal Phase Now { get; private set; }
         /// <summary>It calls from where nobody can see it.</summary>
@@ -41,6 +41,10 @@ namespace BorrowMimic
         private bool _mirrored;
         private float _nextUnseen;
         private int _calls, _retreats;
+        private bool _truck; // the chance to wait at the truck was drawn
+        private bool _fled; // it has run from two players once. Not forgotten when it comes back later in the level.
+        private float _nextPair, _pairSince;
+        private readonly List<PlayerAvatar> _witnesses = new List<PlayerAvatar>(); // the two it ran from
         private bool _travelling;
 
         // One half of sending two separated players the wrong way: who listens, whose voice, and where it sends them.
@@ -68,6 +72,7 @@ namespace BorrowMimic
             _stop = null;
             OutOfReach.RemoveWhere(o => !o);
             _nextUnseen = Time.time + Random.Range(25f, 60f);
+            _changeLater = false;
             Enter(Phase.Free);
         }
 
@@ -91,9 +96,17 @@ namespace BorrowMimic
             _lastTick = Time.time;
 
             // Dead, or left the match.
-            if (Now != Phase.Avoid && Now != Phase.Free && Now != Phase.Errand && (!_target || _target.isDisabled)) Leave();
-            if (Now != Phase.Avoid && Now != Phase.Breaking && _mimic.OriginalIsClose(16f)) { Drop(); Enter(Phase.Avoid); _spot = FarFromPlayers(); }
+            if (Now != Phase.Avoid && Now != Phase.Flee && Now != Phase.Truck && Now != Phase.Free && Now != Phase.Errand && (!_target || _target.isDisabled)) Leave();
+            if (!_truck && RoundDirector.instance && RoundDirector.instance.allExtractionPointsCompleted && Now != Phase.Flee && Now != Phase.Avoid && Now != Phase.Breaking && !Hidden)
+            {
+                _truck = true;
+                if (Random.value * 100f < Plugin.TruckChance.Value) GoToTruck();
+            }
+            // At the truck everybody stands together, and that is what it is there for.
+            if (!_fled && Now != Phase.Truck && SeesPair()) Run();
+            if (Now != Phase.Avoid && Now != Phase.Flee && Now != Phase.Breaking && _mimic.OriginalIsClose(16f)) { Drop(); Enter(Phase.Avoid); _spot = FarFromPlayers(); }
 
+            if (_changeLater && (Now == Phase.Free || Now == Phase.Errand) && !_mimic.SomebodySees(22f)) Return();
             if (Beside()) { Strike(); return; }
             Hide();
             switch (Now)
@@ -105,6 +118,8 @@ namespace BorrowMimic
                 case Phase.Call: Call(); break;
                 case Phase.Unseen: Unseen(); break;
                 case Phase.Avoid: Avoid(); break;
+                case Phase.Flee: Flee(); break;
+                case Phase.Truck: Truck(); break;
                 case Phase.Breaking: Break(); break;
                 case Phase.Under: Under(); break;
             }
@@ -118,7 +133,7 @@ namespace BorrowMimic
         /// </summary>
         private bool Beside()
         {
-            if (Now != Phase.Company && Now != Phase.Lead && Now != Phase.Under)
+            if (Now != Phase.Company && Now != Phase.Lead && !(Now == Phase.Truck && _waiting) && Now != Phase.Under)
             {
                 if (Time.time - _lastBeside > 3f) _beside = 0f;
                 return false;
@@ -138,9 +153,17 @@ namespace BorrowMimic
 
         // ---- phases
 
-        private void Free()
+        /// <summary>Somebody to go to: not the one it looks like, if another player is with them.</summary>
+        private PlayerAvatar Spot()
         {
             var seen = Time.time > _calmUntil ? _body.Spotted() : null;
+            if (!seen || !_mimic.Copies(seen)) return seen;
+            return Living().FirstOrDefault(p => p != seen && Vector3.Distance(p.transform.position, seen.transform.position) < Together) ?? seen;
+        }
+
+        private void Free()
+        {
+            var seen = Spot();
             if (seen) { Meet(seen); _mimic.Greet(seen); return; }
             if (Time.time > _nextUnseen && StartUnseen()) return;
             if (Time.time > _nextErrand)
@@ -175,7 +198,7 @@ namespace BorrowMimic
         /// <summary>Fetch something and bring it to the cart, or at least to another room.</summary>
         private void Errand()
         {
-            var seen = Time.time > _calmUntil ? _body.Spotted() : null;
+            var seen = Spot();
             if (seen) { Meet(seen); _mimic.Greet(seen); return; }
             if (Time.time - _phaseSince > 60f || (!Carried && !Usable(_wanted))) { Leave(); return; }
             if (!Carried)
@@ -386,6 +409,126 @@ namespace BorrowMimic
             if (Time.time - _phaseSince > 40f) { _calmUntil = Time.time + 5f; _mimic.IgnoreOriginal(60f); Leave(); }
         }
 
+        private bool _waiting;
+        private Vector3 _truckAt;
+        private float _truckMoved;
+
+        private void GoToTruck()
+        {
+            var truck = LevelGenerator.Instance.LevelPathTruck;
+            if (!truck) return;
+            Drop();
+            _stops.Clear();
+            _stop = null;
+            _crouchUntil = 0f;
+            _target = null;
+            _body.SetTarget(null);
+            _waiting = false;
+            // The closest place that the level's paths lead to.
+            var door = truck.transform.position;
+            var path = new UnityEngine.AI.NavMeshPath();
+            var agent = _enemy.NavMeshAgent.Agent;
+            var place = SemiFunc.LevelPointsGetAll().Where(p => p && Vector3.Distance(p.transform.position, door) < 14f).OrderBy(p => Vector3.Distance(p.transform.position, door))
+                .Take(12).FirstOrDefault(p => agent.isOnNavMesh && agent.CalculatePath(p.transform.position, path) && path.status == UnityEngine.AI.NavMeshPathStatus.PathComplete);
+            if (!place) { Plugin.Log.LogDebug("Mimic: no way to the truck"); return; }
+            _spot = place.transform.position;
+            Plugin.Log.LogDebug($"Mimic: goes to the truck, {Vector3.Distance(_spot, door):0.0} m from its middle");
+            _mimic.IgnoreOriginal(240f);
+            _truckMoved = Time.time;
+            Enter(Phase.Truck);
+        }
+
+        /// <summary>Everything is collected: it stands at the truck as if it wanted to go home, too. Who stays next to it for too long has the usual problem.</summary>
+        private void Truck()
+        {
+            if (!_waiting)
+            {
+                if (Go(_spot, 1.8f, Vector3.Distance(Here, _spot) > 20f)) { _waiting = true; _until = Time.time + Random.Range(60f, 120f); }
+                // The path may go on while the body hangs on the edge of the ramp. Close enough is good enough.
+                if (Vector3.Distance(_body.Anchor.position, _truckAt) > 0.8f) { _truckAt = _body.Anchor.position; _truckMoved = Time.time; }
+                bool stuck = Time.time - _truckMoved > 6f;
+                if (stuck && Vector3.Distance(_truckAt, _spot) < 15f) { _waiting = true; _until = Time.time + Random.Range(60f, 120f); }
+                else if (!_waiting && (stuck || Time.time - _phaseSince > 180f)) Leave();
+                return;
+            }
+            var near = _mimic.Nearest(out float distance);
+            _target = near && distance < 10f ? near : null;
+            _body.SetTarget(_target);
+            Stand();
+            if (Time.time > _until) { _waiting = false; Leave(); }
+        }
+
+        /// <summary>Two players next to each other, in view for a moment. It notices them as a person does: in front of it or close.</summary>
+        private bool SeesPair()
+        {
+            if (Now == Phase.Breaking || Hidden || Time.time < _nextPair) return false;
+            _nextPair = Time.time + 0.2f;
+            float aware = _mimic.OriginalIsClose(PairSight) ? PairSight : 8f; // it always knows where the one is whose look it has, and must not just walk off from a pair
+            var seen = Living().Where(p => _mimic.DistanceTo(p) < PairSight && (_mimic.DistanceTo(p) < aware ||
+                Vector3.Angle(_mimic.transform.forward, p.transform.position - Here) < 60f) && _mimic.CanSee(p)).ToList();
+            _witnesses.Clear();
+            _witnesses.AddRange(seen.Where(a => seen.Any(b => a != b && Vector3.Distance(a.transform.position, b.transform.position) < Together)).Take(2));
+            bool pair = _witnesses.Count > 1;
+            if (!pair) _pairSince = 0f;
+            else if (_pairSince == 0f) _pairSince = Time.time;
+            return pair && Time.time - _pairSince >= 0.5f;
+        }
+
+        private const float PairSight = 18f, Together = 6f;
+
+        private void Run()
+        {
+            _fled = true; // from now on a group is as good as somebody alone, see Alone
+            Plugin.Log.LogDebug("Mimic: runs from two players");
+            Drop();
+            _target = null;
+            _beside = 0f;
+            _stops.Clear();
+            _stop = null;
+            _crouchUntil = 0f;
+            _body.SetTarget(null);
+            _spot = FarFromPlayers();
+            Enter(Phase.Flee);
+        }
+
+        /// <summary>Runs until nobody sees it any more, stays away for some seconds and comes back as one of the two it ran from.</summary>
+        private void Flee()
+        {
+            bool arrived = Go(_spot, 1.5f, true);
+            float time = Time.time - _phaseSince;
+            bool unseen = !_mimic.SomebodySees(22f);
+            if ((time > 5f && unseen) || time > 30f)
+            {
+                if (unseen) Return(); else _changeLater = true;
+                _calmUntil = Time.time + Random.Range(8f, 15f);
+                Leave();
+                return;
+            }
+            if (arrived || Stuck(4f)) { _spot = FarFromPlayers(); _progressTime = Time.time; _progressAt = Here; }
+        }
+
+        private bool _changeLater; // somebody watched it to the end
+
+        private void Return()
+        {
+            _changeLater = false;
+            // Rather somebody whose voice it has.
+            var who = _witnesses.Where(p => p).OrderByDescending(p => (_mimic.HasVoice(p) ? 1f : 0f) + (_mimic.Copies(p) ? 0f : 0.5f) + Random.value).FirstOrDefault();
+            if (!who) return;
+            Plugin.Log.LogDebug("Mimic: comes back as one of the two");
+            _mimic.Wear(who);
+            _mimic.IgnoreOriginal(120f); // it dares to join them although the real one is there
+        }
+
+        /// <summary>Exposed: nothing of what it was doing goes on.</summary>
+        internal void GiveUp()
+        {
+            Leave();
+            _beside = 0f;
+            _crouchUntil = 0f;
+            _inside = false;
+        }
+
         private void Strike()
         {
             Plugin.Log.LogDebug("Mimic: strike");
@@ -442,7 +585,7 @@ namespace BorrowMimic
 
         private void Hide()
         {
-            if (Time.time < _nextHide || Now == Phase.Avoid || Now == Phase.Free || Now == Phase.Breaking || Now == Phase.Under) return;
+            if (Time.time < _nextHide || Now == Phase.Avoid || Now == Phase.Flee || Now == Phase.Truck || Now == Phase.Free || Now == Phase.Breaking || Now == Phase.Under) return;
             _nextHide = Time.time + 1f;
             if (!Moment.MonsterNear(Here, _enemy)) return;
             _nextHide = Time.time + Random.Range(45f, 90f);
@@ -568,8 +711,10 @@ namespace BorrowMimic
 
         // ---- places
 
+        // After it has run from a group once, it no longer minds the others.
         private bool Alone()
         {
+            if (_fled) return true;
             foreach (var other in Living())
                 if (other != _target && (_mimic.DistanceTo(other) < 14f || (_mimic.DistanceTo(other) < 30f && _mimic.CanSee(other)))) return false;
             return true;
@@ -633,7 +778,8 @@ namespace BorrowMimic
         private Vector3 FarFromPlayers()
         {
             var points = SemiFunc.LevelPointGetWithinDistance(Here, 8f, 35f);
-            var best = points?.Where(p => p).OrderByDescending(p => ToPlayers(p.transform.position) + Random.Range(0f, 4f)).FirstOrDefault();
+            var best = points?.Where(p => p).OrderByDescending(p => ToPlayers(p.transform.position) + (Visible(p.transform.position) ? 0f : 15f) -
+                (Vector3.Distance(p.transform.position, _spot) < 2f ? 20f : 0f) + Random.Range(0f, 4f)).FirstOrDefault(); // out of sight, and not once more where it could not get to
             return best ? best.transform.position : Here;
         }
 

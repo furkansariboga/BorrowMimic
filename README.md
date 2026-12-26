@@ -6,8 +6,8 @@ Then the teammate opens up into one of several monsters and hunts you.
 
 ![Lure climbs out of a teammate](https://raw.githubusercontent.com/furkansariboga/BorrowMimic/main/media/lure.jpg)
 
-**Status: early version (0.2.0).** It was tested on one computer in the real game, with a stand-in player and recorded voices.
-Not tested yet: a match between several computers, a live microphone, and a Mac. Please report what goes wrong.
+**Status: early version (0.3.0).** It was tested on one computer in the real game, with a stand-in player and recorded voices.
+Two people have played version 0.2.0 together. Not tested yet: larger groups, this version between several computers, and a Mac. Please report what goes wrong.
 
 It needs no speech model, no download and no graphics card. Two sister mods with the same monsters are on GitHub only, for people who install mods by hand:
 
@@ -49,7 +49,7 @@ Each mimic becomes one of these by chance. All thirteen are original work.
    - Out of sight it calls with words that were said alone, best those that somebody answered.
    - **When nothing fits, it keeps quiet.**
    - It does not use a phrase within 45 seconds, repeats none within 10 minutes, and avoids phrases that somebody near has heard in the last 5 minutes.
-4. **Playing.** Everybody near hears it, except the player it belongs to while they are alive: you would know at once that it was not you. Once the monster is out, everybody hears it.
+4. **Playing.** Everybody near hears it, also the player it belongs to. What a microphone picks up while a mimic is talking is not kept as a new phrase.
 
 There is no speech recognition and no language model. The mimic does not understand words, so it cannot follow orders, and now and then an answer is odd.
 At the start of a match it has little to say. It says more the more you talk.
@@ -57,14 +57,20 @@ At the start of a match it has little to say. It says more the more you talk.
 ## How the mimic behaves
 
 - **Disguise.** It copies a player who is far away or dead. If that player comes close, it walks off and takes another look when nobody can see it.
+- **Groups.** The first time a mimic sees two players next to each other, it runs away. After that it comes back and no longer minds the others:
+  it also attacks when you are together. It comes back with the look and the voice of one of the two it ran from.
+- **Finding out.** Hit somebody you do not trust with a weapon, a shot or a thrown object. A mimic drops its disguise at once, without the usual warning.
+  Something of medium or heavy weight also knocks it down for a moment, in disguise and as a monster.
+  What a hit does to a real friend is up to the game. The mod does not change it.
+- **At the truck.** Rarely (`TruckChance`, 10 %) a disguised mimic waits at the truck when everything is collected, as if it wanted to go home, too.
+- **Orbs.** A dead mimic was a monster and a robot, so it leaves two of the game's orbs: that of a medium monster and that of a small one.
 - **Acting.** It keeps a player company, carries light valuables, jumps, rarely crouches, now and then crawls under a table, hides from monsters and
   switches its flashlight. It asks one player to come along or goes ahead and calls. These are fixed rules.
-- **Calling unseen.** Now and then it calls from behind a wall or a door, or beyond the fog, with its light off. It attacks when one player comes to the voice alone.
+- **Calling unseen.** Now and then it calls from behind a wall or a door, or beyond the fog, with its light off. It attacks when one player comes to the voice alone, or anybody after it has run from a group once.
 - **Last words.** It transforms after 20 seconds next to a player (`TransformAfter`). Before that it stands still for some seconds while its voice sinks and crackles.
   That is the time to run.
 - **After that.** The monster goes on with the same voice, and more often, as it has nothing to hide: that player's screams while it hunts and strikes, and what they said
   when they were lost or hurt while it walks around and lures you. Sometimes the voice sounds right, sometimes it does not. Here any phrase is better than silence.
-  From then on the player it belongs to hears it, too.
 - **Body.** The mod builds the mimic's body from one of the game's own enemies as it is installed on your PC. No game files are included here.
 
 ## Install
@@ -72,7 +78,18 @@ At the start of a match it has little to say. It says more the more you talk.
 **Everybody in the room** installs BorrowMimic with a mod manager. It brings BepInExPack and [REPOLib](https://thunderstore.io/c/repo/p/Zehs/REPOLib/) along.
 All players need the same version. The first time, a question in the main menu asks whether the mimic may use your voice.
 
-Settings are in `BepInEx/config/asilfurkan.BorrowMimic.cfg`. `LevelChance` (100 %) decides how often a level has a mimic.
+Settings are in `BepInEx/config/asilfurkan.BorrowMimic.cfg`. The host's values count for the whole room. The most important ones:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `FirstLevel` | on | The first level of a run always has a mimic. |
+| `SpawnRate` | 100 % | How often a mimic comes otherwise, compared with any other big monster. It does not matter which of the thirteen it will become. |
+| `TruckChance` | 10 % | How often a disguised mimic waits at the truck at the end of a level. |
+| `MonsterDamage` | 100 % | Damage of the monster to players. |
+| `Health` | 350 | Health of the mimic. |
+| `TransformAfter` | 20 s | How long it stays next to players in disguise before it transforms. |
+
+`ShareMyVoice`, `TalkIntervalMin`, `TalkIntervalMax` and `VoiceVolume` are not shared: each player has their own, and the host's intervals count for the mimic.
 
 ### Mac (Apple silicon, CrossOver)
 

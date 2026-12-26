@@ -5,7 +5,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>BorrowMimic</AssemblyName>
     <RootNamespace>BorrowMimic</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Authors>asilfurkan</Authors>
     <Copyright>Copyright (C) 2026 asilfurkan, GPL-3.0-or-later</Copyright>
     <LangVersion>latest</LangVersion>
