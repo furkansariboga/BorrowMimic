@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace BorrowMimic
 {
-    [BepInPlugin(Guid, "BorrowMimic", "0.3.0")]
+    [BepInPlugin(Guid, "BorrowMimic", "0.3.1")]
     [BepInDependency("REPOLib")]
     [BepInIncompatibility("furkansariboga.EchoMimic")] // the same monsters with another voice
     [BepInIncompatibility("asilfurkan.EchoMimic")]

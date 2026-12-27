@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- The README and the mod file name the AI tool that was used, as Thunderstore asks for. Nothing in the game changed; it works together with 0.3.0.
+
 ## 0.3.0
 
 - Mimics are rarer. The first level of a run always has one (`FirstLevel`). On later levels the game draws it with the same chance as any other big monster. `LevelChance` is gone.
